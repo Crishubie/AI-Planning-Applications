@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VRAG-OS Parallel Parking Planner</title>
+    <meta name="description" content="Interactive cockpit dashboard that walks a simulated car through a nine-state parallel parking plan.">
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-cyan-500 selection:text-white">
+
+    <!-- TOP AUTOMOTIVE INFOTAINMENT HEADER BAR -->
+    <header class="bg-cockpit border-b border-borderline px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shadow-inner">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/>
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-bold tracking-wider text-sm sm:text-base text-white">VRAG-OS <span class="text-cyan-400 font-mono text-xs px-1.5 py-0.5 rounded bg-cyan-950 border border-cyan-800">R&amp;D MVP v2.4</span></span>
+                    <span id="systemStatusBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        AGENTIC LOOP ACTIVE
+                    </span>
+                </div>
+                <p class="text-[11px] text-slate-400 hidden sm:block">Visual Retrieval-Augmented Goal Planner // Morph-Gentzen Deductive Autonomy</p>
+            </div>
+        </div>
+
+        <!-- Center Telemetry Pill -->
+        <div class="hidden xl:flex items-center gap-5 bg-obsidian/80 border border-borderline px-4 py-1.5 rounded-xl font-mono text-xs">
+            <div class="flex items-center gap-2">
+                <span class="text-slate-400">GEAR:</span>
+                <span id="hudGear" class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">D</span>
+            </div>
+            <div class="h-4 w-px bg-borderline"></div>
+            <div class="flex items-center gap-2">
+                <span class="text-slate-400">STEER:</span>
+                <span id="hudSteer" class="text-white font-semibold">0.0°</span>
+            </div>
+            <div class="h-4 w-px bg-borderline"></div>
+            <div class="flex items-center gap-2">
+                <span class="text-slate-400">VEL:</span>
+                <span id="hudVelocity" class="text-emerald-400 font-semibold">0.0 km/h</span>
+            </div>
+            <div class="h-4 w-px bg-borderline"></div>
+            <div class="flex items-center gap-2">
+                <span class="text-slate-400">PROOF:</span>
+                <span id="hudProofStep" class="text-amber-400 font-semibold">Scene₀ ⊢ S_Goal</span>
+            </div>
+        </div>
+
+        <!-- Right Simulation Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+            <button id="btnAutoPark" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-cyan-950/50 transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+                <span id="btnAutoParkText">Run Autonomous Park</span>
+            </button>
+            <button id="btnStep" class="px-3 py-2 rounded-xl bg-panel hover:bg-slate-800 border border-borderline text-slate-200 font-medium text-xs sm:text-sm transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+                <span>Step State</span>
+            </button>
+            <button id="btnToggleObstacle" class="px-3 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 text-amber-300 font-medium text-xs sm:text-sm transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                <span id="btnObstacleText">Inject Pedestrian</span>
+            </button>
+            <button id="btnReset" class="px-3 py-2 rounded-xl bg-panel hover:bg-slate-800 border border-borderline text-slate-400 hover:text-white font-medium text-xs sm:text-sm transition cursor-pointer" title="Reset Simulation">
+                Reset
+            </button>
+        </div>
+    </header>
+
+    <!-- NON-BLOCKING IN-HUD NOTIFICATION BANNER (Replaces alert) -->
+    <div id="hudAlertBanner" class="hidden bg-red-950/90 border-b border-red-500/60 px-4 py-2 text-xs sm:text-sm text-red-200 flex items-center justify-between">
+        <div class="flex items-center gap-2 font-mono">
+            <span class="px-1.5 py-0.5 rounded bg-red-600 text-white font-bold text-[10px]">SAFETY VETO</span>
+            <span id="hudAlertMessage">Dynamic obstacle detected in target parking slot! Motion execution halted by Agent 5.</span>
+        </div>
+        <button id="btnDismissAlert" class="text-red-300 hover:text-white underline text-xs ml-4">Acknowledge</button>
+    </div>
+
+    <!-- MAIN COCKPIT DASHBOARD GRID -->
+    <main class="flex-1 p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 max-w-[1920px] w-full mx-auto">
+
+        <!-- LEFT / PRIMARY COLUMN (7 cols on lg): Visual Scene Canvas + Visual Planning Tree -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+
+            <!-- 1. TOP-DOWN &amp; 360° SEMANTIC VISUAL GOAL CANVAS -->
+            <section class="bg-cockpit border border-borderline rounded-2xl overflow-hidden flex flex-col glow-border-cyan">
+                <!-- Canvas Header Bar -->
+                <div class="px-4 py-2.5 bg-panel/70 border-b border-borderline flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                        <h2 class="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-200">360° Semantic Perception &amp; Visual Goal Substrate</h2>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] font-mono">
+                        <label class="flex items-center gap-1.5 cursor-pointer text-slate-300">
+                            <input type="checkbox" id="chkSemanticBoxes" checked class="accent-cyan-500 rounded">
+                            <span>Semantic BBoxes</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer text-slate-300">
+                            <input type="checkbox" id="chkPredictiveGhost" checked class="accent-cyan-500 rounded">
+                            <span>VRAG Ghost Rollout</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer text-slate-300">
+                            <input type="checkbox" id="chkLidarRays" checked class="accent-cyan-500 rounded">
+                            <span>Ultrasonic/LIDAR</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Interactive Canvas Container -->
+                <div class="relative w-full h-[330px] sm:h-[380px] bg-obsidian hud-grid-bg select-none" id="canvasWrapper">
+                    <canvas id="parkingCanvas"></canvas>
+
+                    <!-- Top-Left Overlay: Visual Goal Representation G -->
+                    <div class="absolute top-3 left-3 bg-obsidian/85 backdrop-blur-md border border-borderline rounded-xl p-2.5 text-[11px] font-mono max-w-[260px] pointer-events-none">
+                        <div class="text-cyan-400 font-bold mb-1 flex items-center justify-between">
+                            <span>GOAL G (VISUAL TARGET)</span>
+                            <span id="goalStatusTag" class="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300">SEEKING</span>
+                        </div>
+                        <ul class="space-y-1 text-slate-300">
+                            <li id="condOccupy" class="flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-slate-600"></span>
+                                <span>Occupy(ParkingSpace)</span>
+                            </li>
+                            <li id="condParallel" class="flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-slate-600"></span>
+                                <span>Orient(veh) = Parallel(Curb)</span>
+                            </li>
+                            <li id="condCurb" class="flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-slate-600"></span>
+                                <span>Dist(veh, curb) &lt; 30cm</span>
+                            </li>
+                            <li id="condCollision" class="flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                                <span>Collision = False</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- Top-Right Overlay: Simulated Rear/Curb Camera Feed -->
+                    <div class="absolute top-3 right-3 bg-obsidian/90 backdrop-blur-md border border-borderline rounded-xl p-2 w-[155px] sm:w-[180px] pointer-events-none">
+                        <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1">
+                            <span>REAR-CURB CAM</span>
+                            <span class="text-emerald-400">● REC</span>
+                        </div>
+                        <div class="h-16 rounded-lg bg-slate-900 border border-slate-800 relative overflow-hidden flex items-end justify-center">
+                            <!-- Dynamic Rear Camera Guideline SVG -->
+                            <svg id="rearCamSvg" viewBox="0 0 160 70" class="w-full h-full">
+                                <!-- Asphalt -->
+                                <rect width="160" height="70" fill="#0f172a"/>
+                                <!-- Curb line -->
+                                <line x1="0" y1="22" x2="160" y2="22" stroke="#64748b" stroke-width="3"/>
+                                <rect x="0" y="0" width="160" height="20" fill="#1e293b"/>
+                                <text x="8" y="14" fill="#94a3b8" font-size="7" font-family="monospace">CURB EDGE</text>
+                                <!-- Dynamic Trajectory Arc -->
+                                <path id="rearCamArc" d="M 35 70 Q 45 40 60 26 M 125 70 Q 115 40 100 26" stroke="#06b6d4" stroke-width="2" fill="none" stroke-dasharray="3 2"/>
+                                <!-- Rear car proximity box -->
+                                <rect id="rearCamObstacleBox" x="62" y="25" width="36" height="14" rx="2" fill="rgba(245, 158, 11, 0.25)" stroke="#f59e0b" stroke-width="1"/>
+                                <text id="rearCamDistLabel" x="80" y="34" text-anchor="middle" fill="#fcd34d" font-size="7" font-family="monospace">1.8m</text>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Canvas Hint -->
+                    <div class="absolute bottom-2.5 left-3 right-3 flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-400 pointer-events-none">
+                        <span>Click any node in the Visual Planning Tree below to inspect Morph-Gentzen visual states</span>
+                        <span id="canvasCoords">S₀ → S_Goal</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. VISUAL PLANNING TREE &amp; MORPH-GENTZEN DEDUCTIVE PROOF CHAIN -->
+            <section class="bg-cockpit border border-borderline rounded-2xl p-4 flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <h2 class="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-200">Visual Planning Tree &amp; Morph-Gentzen Proof Chain</h2>
+                    </div>
+                    <span class="text-[11px] font-mono text-cyan-400 bg-cyan-950/60 border border-cyan-800/60 px-2.5 py-0.5 rounded-lg">
+                        Sceneᵢ ⊢ Actionᵢ ⊢ Sceneᵢ₊₁
+                    </span>
+                </div>
+
+                <!-- Interactive Horizontal Node Progression -->
+                <div id="planningTreeContainer" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2">
+                    <!-- Populated dynamically via JS -->
+                </div>
+
+                <!-- Active Deductive Rule &amp; Morph-Gentzen Inference Box -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-1">
+                    <div class="bg-obsidian border border-borderline rounded-xl p-3 font-mono text-xs">
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between">
+                            <span>Active Deductive Planning Rule</span>
+                            <span class="text-amber-400">SYMBOLIC INFERENCE</span>
+                        </div>
+                        <div id="activeDeductiveRule" class="text-cyan-300 leading-relaxed">
+                            IF ParkingSpaceDetected AND VehiclePassedFrontCar THEN BeginReverse
+                        </div>
+                    </div>
+
+                    <div class="bg-obsidian border border-borderline rounded-xl p-3 font-mono text-xs">
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1 flex items-center justify-between">
+                            <span>Morph-Gentzen Visual Transition</span>
+                            <span id="morphismTag" class="text-emerald-400">VALID PROOF STEP</span>
+                        </div>
+                        <div id="activeMorphismText" class="text-slate-200 leading-relaxed">
+                            Scene₀ [Approach] ⊢ AlignWithFrontCar ⊢ Scene₁ [ReverseReady]
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 3. CLOSED-LOOP VISUAL DIFFERENCE METRIC &amp; COGNITIVE CYCLE -->
+            <section class="bg-cockpit border border-borderline rounded-2xl p-4 flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <h2 class="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-200">Visual Difference Metric &amp; Closed-Loop Cycle</h2>
+                    </div>
+                    <div class="font-mono text-xs text-slate-300">
+                        Total VisualError: <span id="totalVisualErrorVal" class="text-cyan-400 font-bold text-sm">100.0</span>
+                    </div>
+                </div>
+
+                <!-- Formula Bar -->
+                <div class="bg-obsidian/90 border border-borderline rounded-xl px-3 py-2 font-mono text-[11px] sm:text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                    <span>VisualError = α·PositionError + β·OrientationError + γ·ClearanceError + δ·ObstaclePenalty</span>
+                    <span class="text-emerald-400">Objective: min Δ(CurrentScene, GoalScene)</span>
+                </div>
+
+                <!-- Error Component Progress Bars -->
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 font-mono text-xs">
+                    <div class="bg-panel/60 border border-borderline rounded-xl p-2.5">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-slate-400">α·PositionErr</span>
+                            <span id="errPosVal" class="text-cyan-300">42.0</span>
+                        </div>
+                        <div class="w-full h-2 bg-obsidian rounded-full overflow-hidden">
+                            <div id="errPosBar" class="h-full bg-cyan-500 transition-all duration-300" style="width: 85%"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-panel/60 border border-borderline rounded-xl p-2.5">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-slate-400">β·OrientErr</span>
+                            <span id="errOrientVal" class="text-blue-300">28.0</span>
+                        </div>
+                        <div class="w-full h-2 bg-obsidian rounded-full overflow-hidden">
+                            <div id="errOrientBar" class="h-full bg-blue-500 transition-all duration-300" style="width: 60%"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-panel/60 border border-borderline rounded-xl p-2.5">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-slate-400">γ·ClearanceErr</span>
+                            <span id="errClearVal" class="text-amber-300">30.0</span>
+                        </div>
+                        <div class="w-full h-2 bg-obsidian rounded-full overflow-hidden">
+                            <div id="errClearBar" class="h-full bg-amber-500 transition-all duration-300" style="width: 75%"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-panel/60 border border-borderline rounded-xl p-2.5">
+                        <div class="flex justify-between text-[11px] mb-1">
+                            <span class="text-slate-400">δ·ObstaclePen</span>
+                            <span id="errObsVal" class="text-emerald-400">0.0</span>
+                        </div>
+                        <div class="w-full h-2 bg-obsidian rounded-full overflow-hidden">
+                            <div id="errObsBar" class="h-full bg-red-500 transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Agentic Closed Loop Stepper -->
+                <div class="flex flex-wrap items-center justify-between gap-1.5 pt-1 text-[11px] font-mono" id="closedLoopStepper">
+                    <!-- Populated via JS -->
+                </div>
+            </section>
+        </div>
+
+        <!-- RIGHT COLUMN (5 cols on lg): Multi-Agent Cognitive Architecture &amp; Visual Blackboard -->
+        <div class="lg:col-span-5 flex flex-col gap-4">
+
+            <!-- 4. VISUAL BLACKBOARD (SHARED WORLD MODEL WORKSPACE) -->
+            <section class="bg-cockpit border border-borderline rounded-2xl p-4 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                        <h2 class="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-200">Shared Visual Blackboard (World Model)</h2>
+                    </div>
+                    <span class="text-[11px] font-mono text-slate-400">SYNC: 60Hz</span>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 font-mono text-xs">
+                    <div class="bg-obsidian border border-borderline rounded-xl p-2.5">
+                        <div class="text-[10px] text-slate-400 uppercase">Parking Spot</div>
+                        <div id="bbParkingSpot" class="text-emerald-400 font-semibold mt-0.5">DETECTED (6.2m)</div>
+                    </div>
+                    <div class="bg-obsidian border border-borderline rounded-xl p-2.5">
+                        <div class="text-[10px] text-slate-400 uppercase">Ego Position</div>
+                        <div id="bbEgoPos" class="text-slate-100 font-semibold mt-0.5">x: 1.4m, y: 2.1m</div>
+                    </div>
+                    <div class="bg-obsidian border border-borderline rounded-xl p-2.5">
+                        <div class="text-[10px] text-slate-400 uppercase">Vehicle Angle</div>
+                        <div id="bbVehicleAngle" class="text-cyan-300 font-semibold mt-0.5">0.0° (Lane)</div>
+                    </div>
+                    <div class="bg-obsidian border border-borderline rounded-xl p-2.5">
+                        <div class="text-[10px] text-slate-400 uppercase">Curb Distance</div>
+                        <div id="bbCurbDist" class="text-amber-300 font-semibold mt-0.5">185 cm</div>
+                    </div>
+                    <div class="bg-obsidian border border-borderline rounded-xl p-2.5">
+                        <div class="text-[10px] text-slate-400 uppercase">Safety Status</div>
+                        <div id="bbSafetyStatus" class="text-emerald-400 font-bold mt-0.5">CLEAR / APPROVED</div>
+                    </div>
+                    <div class="bg-obsidian border border-borderline rounded-xl p-2.5">
+                        <div class="text-[10px] text-slate-400 uppercase">VRAG Confidence</div>
+                        <div id="bbConfidence" class="text-cyan-400 font-semibold mt-0.5">94.8%</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-mono text-xs">
+                    <div class="bg-obsidian border border-borderline rounded-xl p-2.5 flex items-center justify-between">
+                        <span class="text-slate-400 text-[11px]">Candidate Action:</span>
+                        <span id="bbCandidateAction" class="text-cyan-300 font-semibold">APPROACH_SLOT</span>
+                    </div>
+                    <div class="bg-obsidian border border-borderline rounded-xl p-2.5 flex items-center justify-between">
+                        <span class="text-slate-400 text-[11px]">Obstacle List:</span>
+                        <span id="bbObstacles" class="text-slate-200 font-semibold">[Car_F, Car_R, Curb]</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. MULTI-AGENT VISUAL COGNITIVE ARCHITECTURE (6 AGENTS) -->
+            <section class="bg-cockpit border border-borderline rounded-2xl p-4 flex-1 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                        <h2 class="text-xs sm:text-sm font-semibold uppercase tracking-wider text-slate-200">Multi-Agent Cognitive Architecture</h2>
+                    </div>
+                    <span class="text-[11px] font-mono text-purple-300 bg-purple-950/60 border border-purple-800/50 px-2 py-0.5 rounded">6 AGENTS ONLINE</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="agentsGrid">
+                    <!-- Agent 1: Scene Interpretation -->
+                    <div id="agentCard1" class="bg-obsidian border border-borderline rounded-xl p-3 flex flex-col justify-between transition-all">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-bold text-cyan-400">Agent 1 // Scene Interp</span>
+                                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300">PERCEIVE</span>
+                            </div>
+                            <p id="agent1Msg" class="text-[11px] text-slate-300 leading-snug">Pixels → Semantic Graph: 2 parked vehicles, curb edge, 6.2m free bay.</p>
+                        </div>
+                        <div class="mt-2 pt-1.5 border-t border-slate-800/80 flex justify-between text-[10px] font-mono text-slate-400">
+                            <span>Sensors: CAM+LIDAR</span>
+                            <span class="text-emerald-400">12ms</span>
+                        </div>
+                    </div>
+
+                    <!-- Agent 2: Goal Interpretation -->
+                    <div id="agentCard2" class="bg-obsidian border border-borderline rounded-xl p-3 flex flex-col justify-between transition-all">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-bold text-blue-400">Agent 2 // Goal Interp</span>
+                                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-300">TARGET G</span>
+                            </div>
+                            <p id="agent2Msg" class="text-[11px] text-slate-300 leading-snug">Target Scene S_Goal: Curb offset &lt;30cm, heading Δθ = 0°, centered.</p>
+                        </div>
+                        <div class="mt-2 pt-1.5 border-t border-slate-800/80 flex justify-between text-[10px] font-mono text-slate-400">
+                            <span>Margin: ±15cm</span>
+                            <span class="text-emerald-400">LOCKED</span>
+                        </div>
+                    </div>
+
+                    <!-- Agent 3: Visual Memory (VRAG) -->
+                    <div id="agentCard3" class="bg-obsidian border border-borderline rounded-xl p-3 flex flex-col justify-between transition-all">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-bold text-purple-400">Agent 3 // Visual Memory</span>
+                                <span id="vragMatchBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300">96.4% MATCH</span>
+                            </div>
+                            <p id="agent3Msg" class="text-[11px] text-slate-300 leading-snug">Retrieved Episode #EP-4092 ("Urban Parallel Curb Bay"). Adapting S-curve policy.</p>
+                        </div>
+                        <div class="mt-2 pt-1.5 border-t border-slate-800/80 flex justify-between text-[10px] font-mono text-slate-400">
+                            <span>VRAG KB: 14.2k scenes</span>
+                            <span class="text-purple-300">RAG-HIT</span>
+                        </div>
+                    </div>
+
+                    <!-- Agent 4: Predictive Simulation -->
+                    <div id="agentCard4" class="bg-obsidian border border-borderline rounded-xl p-3 flex flex-col justify-between transition-all">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-bold text-indigo-400">Agent 4 // Predictive Sim</span>
+                                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-300">ROLLOUT</span>
+                            </div>
+                            <p id="agent4Msg" class="text-[11px] text-slate-300 leading-snug">Imagining t+1.5s scene: Rear bumper clears Car_F by 48cm. Score: 0.94.</p>
+                        </div>
+                        <div class="mt-2 pt-1.5 border-t border-slate-800/80 flex justify-between text-[10px] font-mono text-slate-400">
+                            <span>Rollouts: 8 futures</span>
+                            <span class="text-emerald-400">OPTIMAL</span>
+                        </div>
+                    </div>
+
+                    <!-- Agent 5: Safety Agent (Veto Authority) -->
+                    <div id="agentCard5" class="bg-obsidian border border-emerald-500/40 rounded-xl p-3 flex flex-col justify-between transition-all">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-bold text-emerald-400">Agent 5 // Safety Arbiter</span>
+                                <span id="safetyAgentBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">APPROVED</span>
+                            </div>
+                            <p id="agent5Msg" class="text-[11px] text-slate-300 leading-snug">Clearance OK, velocity within limits (2.4 km/h), zero pedestrian conflict.</p>
+                        </div>
+                        <div class="mt-2 pt-1.5 border-t border-slate-800/80 flex justify-between text-[10px] font-mono text-slate-400">
+                            <span>Veto Authority: HIGH</span>
+                            <span id="safetyMinDist" class="text-emerald-400">MinDist: 0.92m</span>
+                        </div>
+                    </div>
+
+                    <!-- Agent 6: Deductive Planning Agent -->
+                    <div id="agentCard6" class="bg-obsidian border border-borderline rounded-xl p-3 flex flex-col justify-between transition-all">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-bold text-amber-400">Agent 6 // Proof Planner</span>
+                                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300">DEDUCE</span>
+                            </div>
+                            <p id="agent6Msg" class="text-[11px] text-slate-300 leading-snug">Action reduces VisualError ΔE = -14.2. Appending morphism to proof chain.</p>
+                        </div>
+                        <div class="mt-2 pt-1.5 border-t border-slate-800/80 flex justify-between text-[10px] font-mono text-slate-400">
+                            <span>Logic: Morph-Gentzen</span>
+                            <span class="text-amber-300">VERIFIED</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Semantic Agent Message Bus Stream -->
+                <div class="bg-obsidian border border-borderline rounded-xl p-2.5 font-mono text-[11px] flex-1 flex flex-col min-h-[115px]">
+                    <div class="text-[10px] text-slate-400 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                        <span>Semantic Inter-Agent Bus (Symbolic Messages)</span>
+                        <span class="text-cyan-400">LIVE STREAM</span>
+                    </div>
+                    <div id="agentMessageLog" class="space-y-1 overflow-y-auto max-h-[110px] text-slate-300 pr-1">
+                        <!-- Logs injected via JS -->
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>
