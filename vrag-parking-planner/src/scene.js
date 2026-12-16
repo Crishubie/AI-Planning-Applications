@@ -20,10 +20,14 @@ function drawVehicle(ctx, x, y, angleDeg, width, height, color, label, isEgo = f
     ctx.translate(x, y);
     ctx.rotate((angleDeg * Math.PI) / 180);
 
+    // The body is drawn facing +x, then mirrored: cars in this scene face left
+    ctx.save();
+    ctx.scale(-1, 1);
+
     // Drop shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
     ctx.beginPath();
-    ctx.roundRect(-width / 2 + 3, -height / 2 + 4, width, height, 8);
+    ctx.roundRect(-width / 2 - 3, -height / 2 + 4, width, height, 8);
     ctx.fill();
 
     // Car Body
@@ -35,7 +39,7 @@ function drawVehicle(ctx, x, y, angleDeg, width, height, color, label, isEgo = f
     ctx.fill();
     ctx.stroke();
 
-    // Windshield & Rear Window (indicates heading direction -> right is front)
+    // Windshield & Rear Window (indicates heading direction)
     ctx.fillStyle = '#0f172a';
     // Front windshield
     ctx.beginPath();
@@ -56,6 +60,8 @@ function drawVehicle(ctx, x, y, angleDeg, width, height, color, label, isEgo = f
     ctx.fillStyle = isEgo && currentNode.gear === 'R' ? '#ffffff' : '#ef4444';
     ctx.fillRect(-width / 2, -height * 0.35, 3, 6);
     ctx.fillRect(-width / 2, height * 0.35 - 6, 3, 6);
+
+    ctx.restore();
 
     // Semantic Bounding Box Overlay
     if (showBBox) {
@@ -198,8 +204,8 @@ export function renderSceneLoop() {
     }
 
     // 5. PARKED VEHICLES (Rear Car & Front Car)
-    drawVehicle(ctx, 325, 174, 0, 126, 46, '#1e293b', 'Car_R [PARKED]', false, showBBoxes);
-    drawVehicle(ctx, 675, 174, 0, 126, 46, '#1e293b', 'Car_F [PARKED]', false, showBBoxes);
+    drawVehicle(ctx, 675, 174, 0, 126, 46, '#1e293b', 'Car_R [PARKED]', false, showBBoxes);
+    drawVehicle(ctx, 325, 174, 0, 126, 46, '#1e293b', 'Car_F [PARKED]', false, showBBoxes);
 
     // 6. DYNAMIC INJECTED PEDESTRIAN (If toggled)
     if (state.obstacleInjected) {
@@ -236,7 +242,7 @@ export function renderSceneLoop() {
     if (showLidar) {
         ctx.save();
         ctx.translate(state.renderEgo.x, state.renderEgo.y);
-        ctx.rotate((state.renderEgo.angle * Math.PI) / 180);
+        ctx.rotate(((state.renderEgo.angle + 180) * Math.PI) / 180);
 
         const rayAngles = [-150, -120, -90, -45, 0, 45, 90, 120, 150];
         rayAngles.forEach((deg) => {

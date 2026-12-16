@@ -30,7 +30,7 @@ const path = S.slice(0, -1).flatMap((a, i) => Array.from({ length: 51 }, (_, k) 
 }));
 
 test('the planned path never touches a parked car or the curb', () => {
-    const parked = { Car_R: { x: 325, y: 174, angle: 0 }, Car_F: { x: 675, y: 174, angle: 0 } };
+    const parked = { Car_R: { x: 675, y: 174, angle: 0 }, Car_F: { x: 325, y: 174, angle: 0 } };
     for (const { leg, pose } of path) {
         const ego = corners(pose, 124, 46);
         for (const [name, car] of Object.entries(parked)) {
@@ -38,6 +38,17 @@ test('the planned path never touches a parked car or the curb', () => {
         }
         assert.ok(Math.min(...ego.map((c) => c[1])) > 138, `${leg} crosses the curb`);
     }
+});
+
+test('in reverse the car backs up, rear first, toward a curb on its right', () => {
+    S.slice(0, -1).filter((n) => n.gear === 'R').forEach((n) => {
+        const next = S[n.id + 1], r = (n.ego.angle * Math.PI) / 180;
+        const heading = [-Math.cos(r), -Math.sin(r)];
+        const travel = [next.ego.x - n.ego.x, next.ego.y - n.ego.y];
+        assert.ok(heading[0] * travel[0] + heading[1] * travel[1] < 0, `${n.code} moves forward in reverse`);
+        assert.ok(heading[1] > 0, `${n.code} points its nose at the curb`);
+        assert.ok(heading[0] < 0, `${n.code} has the curb on its left`);
+    });
 });
 
 test('the error breakdown adds up to the total each state reports', () => {
