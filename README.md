@@ -6,6 +6,8 @@
 
 **The planner is a scripted simulation.** Its sensor readings, confidence figures and agent messages are fixed values. No real sensors, AI models or vehicle are connected.
 
+The planner is now maintained privately by ARDAFW AI, so its source code is no longer published here.
+
 ## How to use the planner
 
 1. Open the [live app](https://crishubie.github.io/AI-Planning-Applications/). There is nothing to install.
@@ -13,16 +15,3 @@
 3. Click any state in the planning tree to jump to it and read its rule and agent messages.
 4. Click **Inject Pedestrian** to trigger the safety veto, and **Clear Pedestrian** to lift it.
 5. Click **Reset** to start again.
-
-## Change it
-
-With Node 20.19 or newer:
-
-```sh
-git clone https://github.com/Crishubie/AI-Planning-Applications.git
-cd AI-Planning-Applications/vrag-parking-planner
-npm install
-npm run dev
-```
-
-Run `npm test` before you push. Each push to `main` is tested and, if it passes, published to the live app. The [planner's README](vrag-parking-planner/README.md) says which file holds what.
