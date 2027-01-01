@@ -3,6 +3,7 @@
 | App | Open it | What it does |
 | --- | --- | --- |
 | [VRAG Parallel Parking Planner](vrag-parking-planner/) | [Live app](https://crishubie.github.io/AI-Planning-Applications/) | Cockpit dashboard that walks a simulated car through a nine-state parallel parking plan |
+| [ARDAFW AI Inductive Learner Business Process ROI Optimization Applications](inductive-learner/) | On request | Finds patterns that come before an outcome and tests them on unseen data. Supports ROI decisions. Client guide and sample data |
 
 **The planner is a scripted simulation.** Its sensor readings, confidence figures and agent messages are fixed values. No real sensors, AI models or vehicle are connected.
 
